@@ -11350,8 +11350,22 @@ app.delete('/api/timers/:id', (req, res) => {
 /* On the first request rather than at load: the page is declared at the foot of
    this file, so touching it up here is a use-before-initialisation. Memoised,
    so it is still compressed exactly once per process. */
+/* The comments are for whoever edits this file and were over half of what every
+   phone downloaded. Only a comment that has its lines to itself goes from the
+   script, so nothing inside a string or a regex can be mistaken for one.
+   The tag is spelt with a class because push.sh parses every one it finds. */
+function withoutComments(html) {
+  return html
+    .replace(/(<style>)([^]*?)(<\/style>)/g, (m, a, css, z) =>
+      a + css.replace(/\/\*[^]*?\*\//g, '') + z)
+    .replace(/(<scrip[t]>)([^]*?)(<\/scrip[t]>)/g, (m, a, js, z) =>
+      a + js.replace(/^[ \t]*\/\*(?:(?!\*\/)[^])*\*\/[ \t]*$/gm, '')
+        .replace(/^[ \t]*\/\/.*$/gm, '') + z)
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/\n\s*\n/g, '\n');
+}
 let shell = null;
-const theShell = () => shell || (shell = packPage(HTML));
+const theShell = () => shell || (shell = packPage(withoutComments(HTML)));
 
 /* Gzipped once per process and tagged over its own bytes. Both pages are
    constants built at startup, so there is nothing per-request to do. */
@@ -15300,7 +15314,6 @@ ${FONT_FACES}
     --edge-up:   rgba(43,38,34,.18);
     --lip:       rgba(255,255,255,.9);
     --lens: blur(22px) saturate(148%) brightness(1.08);
-    --lens-up: blur(24px) saturate(152%) brightness(1.10);
     --sheen: none;
     --cast: 0 18px 40px -22px rgba(58,44,30,.42), 0 3px 10px -5px rgba(58,44,30,.18);
     --cast-flat: 0 6px 14px -10px rgba(58,44,30,.34);
@@ -15425,7 +15438,6 @@ ${FONT_FACES}
     /* Darkens the backdrop instead of lifting it — the one number in --lens
        that has to change direction, since white type sits on it now. */
     --lens:    blur(22px) saturate(132%) brightness(.58);
-    --lens-up: blur(24px) saturate(136%) brightness(.62);
     --cast: 0 18px 40px -22px rgba(0,0,0,.72), 0 3px 10px -5px rgba(0,0,0,.5);
     --cast-flat: 0 6px 14px -10px rgba(0,0,0,.6);
   }
@@ -15529,9 +15541,9 @@ ${FONT_FACES}
      Three things about this, all of which cost a wrong turn first.
 
      It is **not** a blanket clearing of the --lens token, which was the obvious
-     version and is wrong: six things on the board are still genuinely
+     version and is wrong: five things on the board are still genuinely
      translucent in dark and need the blur to be legible — .plate, .back, .cut,
-     .seek-toggle, .glance and #secrooms sit at .78, and a room .tab has **no
+     .seek-toggle and #secrooms sit at .78, and a room .tab has **no
      background at all**, so it is the blur alone that makes it a control.
      Clearing the token would have shown sharp photograph through every one.
 
@@ -15621,7 +15633,7 @@ ${FONT_FACES}
      Selection stays where it is genuinely wanted: real inputs, and the cue id
      you are meant to copy into Shortcuts. */
   button, .tile, .cue, .tab, .seg, .key, .pull, .step, .setting, .nudge,
-  .glance, .quick, .plate, .legend, .group-label, .tile-name, .tile-read,
+  .quick, .plate, .legend, .group-label,
   .hero, .field-head, .warmth, .slider, .sheet-row, .pick {
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
@@ -16069,7 +16081,7 @@ ${FONT_FACES}
      can see across the room rather than a glow. Everything that measures —
      ids, states, counts, room labels — is monospaced and upper case; the
      serif is kept for the two places the house speaks in sentences. */
-  .mono, .state, .chip, .barlabel, .strip-label {
+  .state, .chip, .barlabel, .strip-label {
     font-family: var(--mono); text-transform: uppercase;
     letter-spacing: .07em; font-size: 10.5px; color: var(--faint);
   }
@@ -16480,14 +16492,9 @@ ${FONT_FACES}
 
   /* the thumb bar, as the reference has it: the one held control, then the
      three sleep timers that are otherwise two taps into a sheet */
-  /* The say card carries the house on every screen now, so the phone's older
-     glance card was the same thing said twice, one above the other. */
-  button.glance { display: none; }
-
   @media (max-width: 860px) {
     :root {
       --lens: blur(14px) saturate(135%) brightness(1.05);
-      --lens-up: blur(16px) saturate(140%) brightness(1.08);
     }
     /* On the house: the held control, a way in to search, and the timer sheet
        for a scoped one. In a room: that room's switch and the three durations
@@ -17081,13 +17088,6 @@ ${FONT_FACES}
   }
   button.tile-body { cursor: pointer; }
   button.tile-body:focus-visible { outline: 2px solid var(--edge-up); outline-offset: -5px; border-radius: 16px; }
-  .tile-name {
-    font: 400 15px/1.3 var(--sans); color: var(--soft); padding-right: 34px;
-    transition: color .25s; overflow: hidden; text-overflow: ellipsis;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  }
-  .tile.on .tile-name { color: var(--ink); }
-  .tile-read { font-size: 13px; color: var(--faint); transition: color .25s; }
   /* The name and what the circuit is doing, on one line. Stacked, they were two
      of the three text lines that made a lit COB card unreadable — a name, a
      wiring address and a reading, crammed above two strips. */
@@ -17113,7 +17113,7 @@ ${FONT_FACES}
   /* A lit circuit's reading is ink, not grey. This rule used to say --soft and
      sat *after* the one that said ink, so the state line quietly lost — the
      same half-live-CSS trap as the search field and --base before it. */
-  .tile.on .tile-read, .tile.on .state { color: var(--ink); font-weight: 500; }
+  .tile.on .state { color: var(--ink); font-weight: 500; }
   /* Everything secondary on a lit card was still drawn in the greys that were
      chosen against paper, and on a tinted pane they disappeared — the reading
      under a room name measured 1.65:1 and the corner button 3.14:1. Tied to the
@@ -17127,7 +17127,7 @@ ${FONT_FACES}
     border-color: color-mix(in oklab, var(--ink) 34%, transparent);
   }
   .tile.on .chip:hover { color: var(--ink); border-color: color-mix(in oklab, var(--ink) 58%, transparent); }
-  .tile:not(.on) .state, .tile:not(.on) .tile-read { color: var(--faint); }
+  .tile:not(.on) .state { color: var(--faint); }
 
   /* the switch: a dot that takes the colour of its own lamp. No lever, no lens. */
   .key {
@@ -17179,13 +17179,6 @@ ${FONT_FACES}
   .slider::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--ink); border: 0;
     transition: transform .16s cubic-bezier(.22,.94,.3,1), background .2s; }
 
-  /* brightness fills to its level in the lamp's own colour */
-  .slider.dim::-webkit-slider-runnable-track {
-    background: linear-gradient(90deg, var(--tint) var(--pct), rgba(255,213,160,.14) var(--pct));
-  }
-  .slider.dim::-moz-range-track {
-    background: linear-gradient(90deg, var(--tint) var(--pct), rgba(255,213,160,.14) var(--pct));
-  }
   /* warmth is a scale, not a level: the whole track is the range it can burn */
   .slider.warm::-webkit-slider-runnable-track {
     background: linear-gradient(90deg, var(--cool), #f3e3c4 46%, var(--warm)); opacity: .35;
@@ -17432,14 +17425,6 @@ ${FONT_FACES}
     background: var(--ink); border: 0; }
   .step-slider input::-moz-range-thumb {
     width: 13px; height: 13px; border-radius: 50%; background: var(--ink); border: 0; }
-  .step-drop {
-    justify-self: start; padding: 6px 12px; cursor: pointer; border-radius: 8px;
-    background: none; border: 1px solid var(--edge); color: var(--faint);
-    font: 400 12.5px/1 var(--sans); transition: color .18s, border-color .18s;
-  }
-  .step-drop:hover { color: var(--clay); border-color: var(--clay); }
-  .step-drop:focus-visible { outline: 2px solid var(--edge-up); outline-offset: 2px; }
-
   /* choosing circuits: the room first, then the lights in it */
   .sheet-add {
     width: 100%; margin-top: 18px; padding: 11px; cursor: pointer; text-align: center;
@@ -18526,53 +18511,6 @@ ${FONT_FACES}
   /* A phone is not a narrow desktop. The whole page scrolls as one — a fixed
      shell with only the tile grid moving inside it feels broken on a touch
      screen — and the top bar stays put so the house is always one tap away. */
-  /* ── the house at a glance ───────────────────────────────────────────
-     A phone should not have to be scrolled to be read. One card carries the
-     whole house: what is lit, said in words, over a row where every room is a
-     column of its own light — height is how much, colour is how warm. Tapping
-     a column goes there, so it is a summary and a way in at once. */
-  button.glance { display: none; }
-
-  @media (max-width: 860px) {
-    .glance {
-      display: block; width: 100%; text-align: left; cursor: pointer;
-      margin-bottom: 14px; padding: 14px 14px 10px; border-radius: 18px;
-      background: var(--pane); background-image: var(--sheen);
-      border: 1px solid var(--edge); box-shadow: var(--cast);
-      backdrop-filter: var(--lens);
-      -webkit-backdrop-filter: var(--lens);
-      font: inherit; color: var(--ink);
-    }
-    .glance-say { display: block; font-size: 15px; line-height: 1.35; color: var(--soft); }
-    .glance-say b { color: var(--ink); font-weight: 500; }
-    .glance-say i { font-style: normal; color: var(--accent); font-weight: 500; }
-    .glance-bars {
-      display: flex; align-items: flex-end; gap: 5px; height: 46px; margin-top: 12px;
-    }
-    .glance-bar {
-      flex: 1 1 0; min-width: 0; position: relative; height: 100%;
-      background: none; border: 0; padding: 0; cursor: pointer;
-    }
-    /* the column of light: a floor line always, the lamp's own colour above it */
-    .glance-bar i {
-      position: absolute; left: 0; right: 0; bottom: 0; display: block;
-      height: max(3px, calc(var(--load) * 100%)); border-radius: 3px;
-      background: linear-gradient(0deg,
-        color-mix(in oklab, var(--tint) 78%, transparent) 0%,
-        color-mix(in oklab, var(--tint) 34%, transparent) 100%);
-      box-shadow: 0 0 calc(var(--load) * 16px) color-mix(in oklab, var(--tint) calc(var(--load) * 55%), transparent);
-      transition: height .5s cubic-bezier(.3,.8,.3,1), background .4s;
-    }
-    .glance-bar.dark i { background: rgba(255,255,255,.10); box-shadow: none; }
-    .glance-bar.here i { outline: 1px solid var(--edge-up); outline-offset: 1px; }
-    .glance-bar u {
-      position: absolute; left: 0; right: 0; bottom: -14px; text-decoration: none;
-      font-size: 9px; letter-spacing: .02em; color: var(--faint);
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
-    }
-    .glance-bars { margin-bottom: 16px; }
-  }
-
   /* ── advisories ────────────────────────────────────────────────────────
      Something has been on a long time. These never act by themselves — the
      house does not switch off a room someone may be sitting in — so they are
@@ -18749,8 +18687,6 @@ ${FONT_FACES}
 
     /* the house, stated */
     .hero { display: block; margin-bottom: 26px; }
-    .hero .greet { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
-                   text-shadow: var(--halo); }
     .hero .say {
       margin: 12px 0 0; font-family: var(--display); font-weight: 400;
       letter-spacing: -.012em; line-height: 1.02;
@@ -18839,8 +18775,6 @@ ${FONT_FACES}
     .cat-tiles { grid-template-columns: repeat(var(--span, 4), minmax(0, 1fr)); gap: 16px; }
     .tile.hero-room { grid-column: span 2; grid-row: span 2; height: auto;
                       min-height: calc(var(--tile-h) * 2 + clamp(12px, 1.4vw, 18px)); }
-    .tile.hero-room .tile-name { font-size: 22px; }
-    .tile.hero-room .tile-read { font-size: 13.5px; }
   }
 
   /* Driven by fitTiles when it has had to wind the tiles below the height a
@@ -19298,8 +19232,6 @@ ${FONT_FACES}
     .key { top: 8px; right: 8px; width: 38px; height: 38px; }
     .key i { width: 15px; height: 15px; }
     .tile-body { padding: 13px; }
-    .tile-name { font-size: 13.5px; padding-right: 28px; }
-    .tile-read { font-size: 11.5px; }
     .warmth, .drawer, .controls { left: 15px; right: 15px; }
     .slider { height: 26px; }                 /* a thicker grab area */
     .slider::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: -6px; }
@@ -19568,10 +19500,6 @@ ${FONT_FACES}
     </aside>
 
     <section class="field">
-      <button class="glance" id="glance" type="button" aria-label="The house at a glance">
-        <span class="glance-say" id="glancesay"></span>
-        <span class="glance-bars" id="glancebars"></span>
-      </button>
       <div class="field-head">
         <div>
           <button class="back" id="back" type="button" hidden>
@@ -20179,7 +20107,6 @@ const state = { devices: [], view: 'house', room: null, q: '', sync: null, sched
 const el = (s) => document.querySelector(s);
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 const rooms = () => [...new Set(state.devices.map(d => d.room))];
-const rooms_ = rooms;
 // A curtain reports nothing back, so it is never counted as lit.
 const lit = (list) => list.filter(d => d.status && !d.is_curtain);
 const inRoom = (room) => state.devices.filter(d => d.room === room);
@@ -20278,16 +20205,21 @@ const warmthLabel = (t) => warmthWord(t).toUpperCase() + ' · ' + Math.round(t);
 
 /* ───────────────────────────────────────────────────────── loading state */
 
+/* The first reading, asked for until one arrives. It goes through the same door
+   as every later one, so whichever lands first — this or the stream — draws the
+   board. It used to be drawn only here, so one failed request left the page
+   blank until somebody reloaded it. */
 async function load() {
-  const snap = await fetch('/api/devices').then(r => r.json());
+  let snap;
+  try { snap = await fetch('/api/devices').then(r => r.json()); }
+  catch { setTimeout(load, 3000); return; }
+  applySnapshot(snap);
+}
+
+function firstDraw(snap) {
   state.devices = snap.devices.sort((a, b) =>
     KIND_ORDER.indexOf(kindOf(a)) - KIND_ORDER.indexOf(kindOf(b)) || natural(a.name, b.name));
-  state.sync = snap;
-  houseGroups = snap.groups || [];
-  state.schedules = snap.schedules || [];
-  if (snap.clock) { hubMinutes = snap.clock.minutes; hubMinutesAt = Date.now();
-    hubWall = snap.clock.wall ? new Date(snap.clock.wall) : null;
-    hubZone = snap.clock.zone || ''; applyTheme(); }
+  loadGrammar();
   drawIndex();
   drawField();
   readout();
@@ -20350,6 +20282,7 @@ function applySnapshot(snap) {
     setShot(snap.backdrop_v);
     state.bgv = snap.backdrop_v;
   }
+  if (!state.devices.length) return firstDraw(snap);
   const fresh = new Map(snap.devices.map(d => [d.record_id, d]));
   let moved = false;
   for (const d of state.devices) {
@@ -20586,48 +20519,6 @@ function drawRoomSay() {
   el('#roomnote').textContent = notes.join(' · ');
 }
 
-/* The sentence moved onto the board, into sayCard(), so the side column can be
-   what it should have been all along: rooms, cues and settings. */
-function drawHero() { /* the board draws it now */ }
-
-/* The house in one card: what is lit, said plainly, over a row where each room
-   is a column of its own light. Read at a glance, tapped to go there. */
-function drawGlance() {
-  const say = el('#glancesay');
-  if (!say) return;
-  const on = lit(state.devices);
-  const rooms = [...new Set(on.map(d => d.room))];
-  say.innerHTML = on.length
-    ? '<i></i> lit <b></b>'
-    : 'The house is <b>dark</b>';
-  if (on.length) {
-    say.querySelector('i').textContent = on.length;
-    say.querySelector('b').textContent = rooms.length === 1
-      ? 'in ' + title(rooms[0]) : 'across ' + rooms.length + ' rooms';
-  }
-
-  const bars = el('#glancebars');
-  bars.innerHTML = '';
-  for (const room of rooms_()) {
-    const items = inRoom(room);
-    const load = output(items);
-    const alight = lit(items);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'glance-bar' + (alight.length ? '' : ' dark')
-      + (state.view === 'room' && state.room === room ? ' here' : '');
-    b.style.setProperty('--load', load.toFixed(3));
-    b.style.setProperty('--tint', alight.length ? roomTint(alight) : 'var(--warm)');
-    b.innerHTML = '<i></i><u></u>';
-    // the first word is enough at this size, and the whole name is read aloud
-    b.querySelector('u').textContent = title(room).split(' ')[0];
-    b.setAttribute('aria-label', title(room) + ', '
-      + (alight.length ? alight.length + ' of ' + items.length + ' on' : 'all off'));
-    b.onclick = (e) => { e.stopPropagation(); go('room', room); };
-    bars.appendChild(b);
-  }
-}
-
 function readout() {
   const on = lit(state.devices);
 
@@ -20638,8 +20529,6 @@ function readout() {
   root.setProperty('--glow', Math.min(1, Math.sqrt(on.length / 9)).toFixed(3));
   root.setProperty('--lamp', lampColour(warmth));
 
-  drawHero();
-  drawGlance();
   /* Moved here from tick(), which does not run on first load — so the sync
      card sat empty until something else in the house moved. Now that the
      section is a card it has to earn one: an empty card is furniture. */
@@ -21744,15 +21633,6 @@ function gangMean(members, key) {
   return Math.round(pool.reduce((s, d) => s + (d[key] || 0), 0) / pool.length);
 }
 
-function gangRead(members) {
-  const on = lit(members);
-  if (!on.length) return 'all ' + members.length + ' off';
-  if (on.length < members.length) return on.length + ' of ' + members.length + ' on';
-  const level = members.every(d => d.is_dimmable) ? gangMean(members, 'level') + '%' : 'on';
-  return members.every(d => d.is_tunable)
-    ? level + ' · ' + warmthWord(gangMean(members, 'tune')) : level;
-}
-
 function paintGang(tile) {
   const members = cobsIn(tile.dataset.gang);
   if (!members.length) return;
@@ -21961,7 +21841,7 @@ const APP_WORDS = {
 };
 function appWord(id) {
   if (APP_WORDS[id]) return APP_WORDS[id];
-  const bits = String(id).split('.').filter(b => b && !/^(com|net|org|app|v\d+|webos|prod)$/i.test(b));
+  const bits = String(id).split('.').filter(b => b && !/^(com|net|org|app|v\\d+|webos|prod)$/i.test(b));
   return (bits[bits.length - 1] || id).toUpperCase().slice(0, 12);
 }
 
@@ -22003,6 +21883,23 @@ function paintCinema(id) {
 
 /* ──────────────────────────────────────────────────────────── switching */
 
+const post = (url, body) => fetch(url, { method: 'POST',
+  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+/* What the hub's own on/off road cannot carry, sent down the road that can.
+   An infrared air conditioner needs a command string rather than a record; a
+   television, a receiver and a media player are not hub devices at all, and
+   their ids are words the hub's endpoints drop. Null for everything else. */
+function ownSwitch(d, on) {
+  const id = encodeURIComponent(d.record_id);
+  return d.is_ac_ir ? post('/api/ac', { record_id: d.record_id, power: on })
+    : d.is_tv ? post('/api/tv/' + id, { on })
+    : d.is_avr ? post('/api/avr', { id: d.record_id, on })
+    : d.is_media ? post('/api/media/' + id, { on })
+    : null;
+}
+const hasOwnSwitch = (d) => d.is_ac_ir || d.is_tv || d.is_avr || d.is_media;
+
 async function setDevice(d, next) {
   const was = d.status;
   const wasLevel = d.level;
@@ -22028,20 +21925,8 @@ async function setDevice(d, next) {
   markCommanded(d.record_id);
 
   try {
-    // An IR air conditioner needs the command string, not a bare record.
-    // Three different things behind one key. An IR air conditioner needs a
-    // command string rather than a record; a television is not a hub device at
-    // all and is reached over its own protocol, where "on" is a broadcast to a
-    // set that is asleep and cannot be asked anything.
-    const res = d.is_ac_ir
-      ? await fetch('/api/ac', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ record_id: d.record_id, power: next }) })
-      : d.is_tv
-      ? await fetch('/api/tv/' + encodeURIComponent(d.record_id), {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ on: next }) })
-      : await fetch('/api/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ record_id: d.record_id, status: next }) });
+    const res = await (ownSwitch(d, next)
+      || post('/api/toggle', { record_id: d.record_id, status: next }));
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) throw new Error(body.error || 'Hub did not respond');
 
@@ -22321,7 +22206,7 @@ function tvSentence(d) {
   return (app || 'Awake') + vol;
 }
 
-const titleCase = (s) => String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+const titleCase = (s) => String(s).toLowerCase().replace(/\\b[a-z]/g, c => c.toUpperCase());
 
 // Painted once, from the data attribute, so the markup carries no duplicated
 // SVG and a glyph is changed in one place.
@@ -24861,7 +24746,6 @@ function circuitRow(d, st) {
 
   const wrap = document.createElement('div');
   wrap.className = 'sheet-step' + (lit ? ' lit' : '') + (open ? ' open' : '');
-  wrap.style.setProperty('--pip', lit && st.tune != null ? lampColour(st.tune) : 'var(--warm)');
 
   const row = document.createElement('div');
   row.className = 'sheet-row';
@@ -25166,7 +25050,6 @@ function stepSlider(label, key, st, d, word, warm, save) {
        first drag. */
     const wrapEl = row.closest('.sheet-step');
     if (wrapEl) {
-      if (key === 'tune') wrapEl.style.setProperty('--pip', lampColour(st.tune));
       const to = wrapEl.querySelector('.to');
       if (to) to.textContent = stepWord(st, d);
     }
@@ -25487,12 +25370,11 @@ function allOff() {
  * appears to switch itself back on.
  *
  * So it goes down one shared socket, the way a cue does, and takes one verdict
- * instead of five. Air conditioners still go one at a time, because an IR unit
- * needs its command string rather than a bare record.
+ * instead of five. Whatever has its own road still goes one at a time.
  */
 async function switchOffMany(devs, saying) {
   if (!devs.length) return;
-  const was = devs.map(d => ({ d, status: d.status, level: d.level }));
+  const was = new Map(devs.map(d => [d, { status: d.status, level: d.level }]));
   for (const d of devs) {
     d.status = false;
     if (d.is_dimmable) d.level = 0;
@@ -25503,35 +25385,34 @@ async function switchOffMany(devs, saying) {
   tick();
   note(saying);
 
-  // Three kinds of thing again. The hub circuits go down one shared socket,
-  // because opening one per command is what this hub drops; an air conditioner
-  // needs its command string; and a television is not a hub device at all, so
-  // its id would simply not be found in the record map.
-  const acs = devs.filter(d => d.is_ac_ir);
-  const televisions = devs.filter(d => d.is_tv);
-  const rest = devs.filter(d => !d.is_ac_ir && !d.is_tv);
+  // The hub circuits go down one shared socket, because opening one per command
+  // is what this hub drops. Everything with a road of its own goes separately,
+  // and each part answers for itself: one air conditioner refusing must not put
+  // back tiles for lamps that really did go out.
+  const rest = devs.filter(d => !hasOwnSwitch(d));
+  const parts = devs.filter(hasOwnSwitch).map(d => ({ of: [d], sent: ownSwitch(d, false) }));
+  if (rest.length) parts.push({ of: rest,
+    sent: post('/api/group', { record_ids: rest.map(d => d.record_id), on: false }) });
   try {
-    const calls = [];
-    if (rest.length) calls.push(fetch('/api/group', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ record_ids: rest.map(d => d.record_id), on: false }),
+    const failed = [];
+    let why = '';
+    await Promise.all(parts.map(async (part) => {
+      try {
+        const res = await part.sent;
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.ok) throw new Error(body.error || 'Hub did not respond');
+      } catch (err) {
+        failed.push(...part.of);
+        why = err.message;
+      }
     }));
-    for (const ac of acs) calls.push(fetch('/api/ac', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ record_id: ac.record_id, power: false }),
-    }));
-    for (const tv of televisions) calls.push(fetch('/api/tv/' + encodeURIComponent(tv.record_id), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ on: false }),
-    }));
-    const res = await Promise.all(calls);
-    if (res.some(r => !r.ok)) throw new Error('The hub refused part of that');
-    tick_haptic(9);
-  } catch (err) {
-    for (const { d, status, level } of was) { d.status = status; d.level = level; paint(d); }
+    if (!failed.length) { tick_haptic(9); return; }
+    for (const d of failed) { Object.assign(d, was.get(d)); paint(d); }
     tick();
     tick_haptic([12, 60, 12]);
-    note('Nothing switched off — ' + err.message);
+    note(failed.length === devs.length ? 'Nothing switched off — ' + why
+      : (failed.length === 1 ? pretty(failed[0].name) : failed.length + ' of ' + devs.length)
+        + ' did not switch off — ' + why);
   } finally {
     // No per-circuit verdict here; the next read speaks for all of them.
     setTimeout(() => { for (const d of devs) inFlight.delete(d.record_id); }, 4500);
@@ -25881,7 +25762,6 @@ seekEl.addEventListener('keydown', (e) => {
     setDevice(found[0], !found[0].status);
   }
 });
-loadGrammar();
 
 // On a phone the search field is folded away behind its icon; opening it gives
 // it the row it needs, and leaving it empty folds it back.
@@ -26569,7 +26449,9 @@ function dismissSheet(scrim) {
     const f = r.height > r.width
       ? (r.bottom - e.clientY) / r.height
       : (e.clientX - r.left) / r.width;
-    return Math.round(Math.min(1, Math.max(0, f)) * 100);
+    // The strip's own scale: a receiver stops at its ceiling, not at 100, and
+    // reading it as 100 set the room louder than the finger was showing.
+    return Math.round(Math.min(1, Math.max(0, f)) * (Number(grip.input.max) || 100));
   };
 
   const put = (e) => {
