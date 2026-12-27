@@ -181,6 +181,8 @@ const GROUPS = [
     'I could not switch anything off in Master Room',
     'I could not switch the foot light on in Master Room',
     'I do not know whose good night that is. I know mum, dad, ashu and bhai',
+    'I do not know which room is yours. I know mum, dad, ashu and bhai',
+    'I do not know which room is yours',
     'Your good night names a room this house does not have',
     'Nobody has a good night set up here yet',
     'the lights in Master Room are back as they were',

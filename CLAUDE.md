@@ -2121,6 +2121,17 @@ per-person spec did not cover. The other three are gone from the hub and from
 `data/seed-scenes.json`, with all four backed up to
 `data/removed/good-night-cues.json` first.
 
+### "My room" is the speaker's room (2026-12-27)
+
+`ownRoom()` in `answerSaid` replaces "my room" / "mere room" / "apne kamre" with the
+slug of the room that `GOODNIGHT_WHO` holds for `who`, **before** the grammar, the
+model and `sayMemory` read the sentence. The order matters: that memory is keyed on
+the words alone, so one person's "my room" would otherwise be answered with
+another's. A rewritten sentence also drops the audio model's raced answer, because
+that model heard "my room" and cannot know whose. "Mera fan" works too, but only
+before a switchable word and only when no other place is named. An unknown `who` who
+says "my room" is refused. `heard` still reports the words as spoken.
+
 ### A good night says your name, and never the same line twice (2026-08-28)
 
 *"i wanna add some fun things to the voice feature ... something mindful that

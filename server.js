@@ -7602,6 +7602,8 @@ ${goodnightGuideNight()}
 <span class="k">It knows whose room from the phone</span>
 <p>Each phone is set up with a name, so the same two words put a different room to
 bed. ${andList(goodnightGuideWho())}.</p>
+<p>It works for commands too: say <span class="say">Mere room ki lights band kar do</span>
+or <span class="say">Mera fan chalu karo</span> and it means your own room.</p>
 <p>On a phone that has not been set up it says <i>"I don't know whose good night
 that is"</i> and switches nothing off, rather than guessing at somebody's room.</p>
 </div>
@@ -9674,6 +9676,61 @@ async function runGoodnight(who, remember) {
     verifying: true, spoken };
 }
 
+/* Longest spelling first in each family, because a capture is what feeds
+   houseWideKind and `batti` matching inside "battiyan" would capture the short
+   form — which HOUSE_KINDS knows, so that one was harmless, while `\bbatti\b`
+   failing to match "battiyan" at all was not: the sentence named a kind, nothing
+   here saw it, and the target stayed the whole house. The spellings must cover
+   HOUSE_KINDS and HINDI_FAN/HINDI_CURTAIN between them; the words that appear
+   here and nowhere there — cob, television — are the ones this refuses. */
+const SAY_KIND_NAMED = new RegExp('\\b(a\\.?c\\.?s?|acs|ac'
+  + '|air\\s*con(?:ditioner|ditioning)s?|air\\s*cons?'
+  + '|pankhaaa|pankhaa|pankhe|pankha|fans|fan'
+  + '|pardaa|pardah|pardey|pardae|parde|parda|curtains|curtain|blinds|blind'
+  + '|battiyan|battian|batti|lights|light|lamps|lamp'
+  + '|cobs|cob|televisions|television|tvs|tv)\\b', 'i');
+
+/* "My room", from whoever is speaking.
+ *
+ * The room is the one their good night already names, so there is one map of who
+ * sleeps where. It is written into the sentence as a slug before anything reads
+ * it, which is what makes the grammar, the model and the answer memory agree —
+ * remembered as said, one person's "my room" would be answered with another's.
+ *
+ * "My fan" counts too, but only in front of something that can be switched and
+ * only when no other place is named: "my mum's room" and "my lights in the
+ * living room" are not about the speaker's own.
+ */
+const SAY_MY = "(?:my|mer[aei]|merey)";
+const SAY_MY_ROOM = new RegExp("\\b(?:" + SAY_MY + "|our|apn[aei]|h[au]mm?aa?r[aei])"
+  + "(?:\\s+(?:own|wal[aei]))?\\s+(?:bed\\s*)?(?:room|kamr[aei]|kamrey)\\b(?:['\u2019]s\\b)?", 'gi');
+const SAY_MY_THING = new RegExp("\\b" + SAY_MY
+  + "\\s+(?=(?:(?:all|saar[aei]|sab|sabhi)\\s+)?([a-z.]+))", 'i');
+
+/** The sentence with the speaker's room written in, or a refusal to speak. */
+function ownRoom(text, who) {
+  const plan = GOODNIGHT_WHO[String(who || '')];
+  const mine = plan && [...roomsIndex()].find(([, name]) => name === plan.room);
+  const named = text.replace(SAY_MY_ROOM, () => (mine ? mine[0] : ''));
+  if (named !== text) {
+    if (mine) return { text: named };
+    const known = Object.keys(GOODNIGHT_WHO);
+    return { spoken: 'I do not know which room is yours'
+      + (known.length ? '. I know ' + andList(known) : '') };
+  }
+  const thing = mine && text.match(SAY_MY_THING);
+  if (!thing) return { text };
+  const words = text.toLowerCase().split(/[^a-z0-9]+/);
+  const places = new Set(['house', 'home', 'ghar', 'everywhere',
+    ...roomTargets().map((r) => r.slug.split('-')[0])]);
+  if (words.some((w) => places.has(w))) return { text };
+  const what = thing[1].toLowerCase();
+  const kind = what.match(SAY_KIND_NAMED);
+  const switchable = (kind && kind[0] === what)
+    || circuitsOf(mine[1]).some((c) => c.slug.split('-')[0] === what);
+  return { text: switchable ? text.replace(SAY_MY_THING, mine[0] + ' ') : text };
+}
+
 /* One sentence in, one sentence out — and the only entry point for it, so the
  * grammar, the cancel gate, the two Hindi nouns and the speech pass cannot come
  * to mean something different depending on how the words arrived. /api/say hands
@@ -9690,8 +9747,11 @@ async function answerSaid(req, res, text, who, extra, heardAnswer) {
      untouched. `said` keeps the original beside it: the log and any caller that
      wants the canonical wording still has it, and a reply that reads oddly can
      be traced back to the sentence it came from. */
+  const heardAs = text;
   const say = (body) => {
     const out = { ...body, ...(extra || {}) };
+    // What was said, not what ownRoom() made of it.
+    if (out.heard) out.heard = heardAs;
     /* Counted here rather than at each road, because every one of them comes
        through this wrapper — which is the same argument that put the speech
        rewrite here. A road not in the tally is a road that stopped existing. */
@@ -9723,6 +9783,15 @@ async function answerSaid(req, res, text, who, extra, heardAnswer) {
      about a circuit, so it reads `who` and never the sentence. */
   if (SAY_GOODNIGHT.test(text)) {
     return say({ ...(await runGoodnight(who, remember)), via: 'goodnight', heard: text });
+  }
+
+  const own = ownRoom(text, who);
+  if (own.spoken) return say({ ok: false, via: 'none', heard: text, spoken: own.spoken });
+  if (own.text !== text) {
+    text = own.text;
+    /* The audio model heard "my room" and cannot know whose, so its answer is a
+       guess at a room. The rewritten sentence is asked instead. */
+    heardAnswer = null;
   }
 
   /* One target, answered but not sent — so a sentence naming several can run
@@ -9931,20 +10000,6 @@ async function answerSaid(req, res, text, who, extra, heardAnswer) {
  * stays perfectly legal for the dashboard's all-off and for a sentence that names
  * no kind at all.
  */
-/* Longest spelling first in each family, because a capture is what feeds
-   houseWideKind and `batti` matching inside "battiyan" would capture the short
-   form — which HOUSE_KINDS knows, so that one was harmless, while `\bbatti\b`
-   failing to match "battiyan" at all was not: the sentence named a kind, nothing
-   here saw it, and the target stayed the whole house. The spellings must cover
-   HOUSE_KINDS and HINDI_FAN/HINDI_CURTAIN between them; the words that appear
-   here and nowhere there — cob, television — are the ones this refuses. */
-const SAY_KIND_NAMED = new RegExp('\\b(a\\.?c\\.?s?|acs|ac'
-  + '|air\\s*con(?:ditioner|ditioning)s?|air\\s*cons?'
-  + '|pankhaaa|pankhaa|pankhe|pankha|fans|fan'
-  + '|pardaa|pardah|pardey|pardae|parde|parda|curtains|curtain|blinds|blind'
-  + '|battiyan|battian|batti|lights|light|lamps|lamp'
-  + '|cobs|cob|televisions|television|tvs|tv)\\b', 'i');
-
   if (answer.call === 'control') {
     const a = answer.args || {};
     if (!a.room || !a.action) {

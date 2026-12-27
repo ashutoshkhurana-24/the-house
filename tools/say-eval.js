@@ -285,6 +285,46 @@ if (polarLines.length) {
   console.log(polarLines.join('\n'));
 }
 
+/* "My room" by speaker. Names and rooms are given here rather than read from
+   config, which a clean checkout has not got. */
+const ownBody = ['SAY_KIND_NAMED', 'SAY_MY', 'SAY_MY_ROOM', 'SAY_MY_THING', 'andList', 'ownRoom']
+  .map(lift).join('\n\n') + '\n; return ownRoom;';
+// eslint-disable-next-line no-new-func
+const ownRoom = new Function('GOODNIGHT_WHO', 'roomsIndex', 'roomTargets', 'circuitsOf', ownBody)(
+  { ashu: { room: 'ASHU ROOM' }, mum: { room: 'MASTER ROOM' } },
+  () => new Map([...CIRCUITS.keys()].map((k) => [slugify(k), k])),
+  () => ROOMS.map((r) => ({ slug: r.slug, name: r.key })),
+  (key) => CIRCUITS.get(key) || [],
+);
+/* [speaker, sentence, the address, 'model', 'same' for untouched, or 'refused'] */
+const OWN = [
+  ['ashu', 'mere room ki lights band kardo', 'ashu-room/lights/off'],
+  ['mum', 'mere room ki lights band kardo', 'master-room/lights/off'],
+  ['ashu', 'Turn off the lights in my room.', 'ashu-room/lights/off'],
+  ['ashu', "turn on my room's fan", 'ashu-room/fan/on'],
+  ['mum', 'hamare kamre ka fan chalu karo', 'master-room/fan/on'],
+  ['ashu', 'apne room ke cobs 40 kar do', 'ashu-room/cobs/40'],
+  ['ashu', 'mera fan band karo', 'ashu-room/fan/off'],
+  ['ashu', 'switch off my foot light', 'ashu-room/foot-light/off'],
+  ['ashu', 'mere room mein kya chalu hai', 'model'],
+  ['ashu', 'meri saari lights band karo', 'model'],
+  ['', 'mere room ki lights band kardo', 'refused'],
+  ['guest', 'my room off', 'refused'],
+  ['guest', 'mera fan band karo', 'same'],
+  ['ashu', "turn off my mum's room lights", 'same'],
+  ['ashu', 'my lights in the living room off', 'same'],
+  ['ashu', 'mere ghar ki lights band karo', 'same'],
+  ['ashu', 'living room lights off', 'same'],
+];
+for (const [who, text, want] of OWN) {
+  const own = ownRoom(text, who);
+  const w = own.text && speechWords(own.text);
+  const got = own.spoken ? 'refused' : own.text === text ? 'same'
+    : w ? w.room + '/' + w.circuit + '/' + w.action : 'model';
+  if (got === want) pass++; else { fail++; bad.push([who + ': ' + text, want, got]); }
+  if (verbose) console.log('    ' + (who || '-').padEnd(6) + text.padEnd(38) + (own.text || own.spoken));
+}
+
 const total = pass + fail;
 console.log('\n  ' + pass + '/' + total + ' correct'
   + '   \u00b7 of the ' + (local + viaModel) + ' addressed sentences, '

@@ -427,6 +427,11 @@ command with a correction in front of it rather than being swallowed.
 command and nobody else's — several people speak to this place, and a shared slot
 would mean the thing you undo is whatever somebody else said last.
 
+**"My room" is the speaker's room.** *"Mere room ki lights band kar do"* and
+*"mera fan chalu karo"* use the room that `who` has under `goodnight` in
+`config.json`. A `who` that is not there gets a refusal for "my room", and nothing
+is switched.
+
 **One step, and five minutes.** Cancel does not become a new cancel point, so a
 second one says there is nothing left. Past five minutes the snapshot is
 discarded rather than trusted: the house has probably moved on.
